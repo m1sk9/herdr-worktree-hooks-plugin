@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.1](https://github.com/m1sk9/herdr-worktree-hooks-plugin/compare/v0.3.0...v0.3.1) (2026-12-16)
+
+
+### Miscellaneous
+
+* **deps:** update rust crate serde to v1.0.230 ([#45](https://github.com/m1sk9/herdr-worktree-hooks-plugin/issues/45)) ([073a470](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/073a4703e2f390358e375244ece361da90222424))
+* **deps:** update rust crate serde_json to v1.0.157 ([#44](https://github.com/m1sk9/herdr-worktree-hooks-plugin/issues/44)) ([8aeebad](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/8aeebadd1652dd8937071fd5e8ac9557944d8f29))
+* **deps:** update rust crate toml to v1.2.2 ([#41](https://github.com/m1sk9/herdr-worktree-hooks-plugin/issues/41)) ([7e11e81](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/7e11e8118c77afbcf4b591831cdcd7c7f2813d66))
+* **deps:** update rust crate toml to v1.2.3 ([#43](https://github.com/m1sk9/herdr-worktree-hooks-plugin/issues/43)) ([f20a247](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/f20a24799030a587051e3611b114726d47385428))
+* **deps:** update taiki-e/install-action digest to 796b71f ([#17](https://github.com/m1sk9/herdr-worktree-hooks-plugin/issues/17)) ([785cd73](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/785cd73bd2b5a636f94c09625b5ab5a230aaacb0))
+
 ## [0.3.0](https://github.com/m1sk9/herdr-worktree-hooks-plugin/compare/v0.2.3...v0.3.0) (2026-11-19)
 
 
