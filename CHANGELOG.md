@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/m1sk9/herdr-worktree-hooks-plugin/compare/v0.3.1...v0.3.2) (2026-12-23)
+
+
+### Miscellaneous
+
+* remove CODEOWNERS ([#47](https://github.com/m1sk9/herdr-worktree-hooks-plugin/issues/47)) ([bf04353](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/bf04353cee3530b7f16f9e5442f267d40479e0ee))
+
 ## [0.3.1](https://github.com/m1sk9/herdr-worktree-hooks-plugin/compare/v0.3.0...v0.3.1) (2026-12-16)
 
 
