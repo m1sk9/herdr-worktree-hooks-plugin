@@ -65,10 +65,12 @@ jobs:
         with:
           ref: ${{ needs.release-please.outputs.tag_name }}
 
+      # Why not a toolchain action: rust-toolchain.toml overrides whatever it
+      # installs, and the target would be added to the wrong toolchain.
       - name: Setup toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          target: ${{ matrix.job.target }}
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.job.target }}
 
       # note: In Ubuntu-latest (Ubuntu 24), musl-tools has disappeared, so it
       # must be installed separately. aarch64 musl fails to link without it too.

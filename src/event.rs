@@ -10,11 +10,24 @@ pub struct WorktreeTarget {
     pub branch: Option<String>,
 }
 
-/// Why not index a fixed path like `data.workspace.worktree`: the payload shape
-/// differs per event and the docs do not pin down whether the `{event, data}`
-/// envelope is passed whole, so we look for the object that carries the fields.
+/// Where herdr 0.8.0 to 0.9.5 put the worktree an event or a `workspace get`
+/// response is about.
+const KNOWN_LOCATIONS: [&str; 3] = [
+    "/data/workspace/worktree",
+    "/result/workspace/worktree",
+    "/workspace/worktree",
+];
+
+/// Why not only the known locations: a herdr release that moves the object
+/// would otherwise stop the plugin, so the whole payload is searched as well.
+/// Why not only the search: it returns whichever match sorts first, and a field
+/// added later could describe some other worktree.
 pub fn find_target(payload: &Value) -> Option<WorktreeTarget> {
-    find_targets(payload).into_iter().next()
+    KNOWN_LOCATIONS
+        .iter()
+        .filter_map(|location| payload.pointer(location)?.as_object())
+        .find_map(|info| target_from(info, payload))
+        .or_else(|| find_targets(payload).into_iter().next())
 }
 
 /// Every worktree described anywhere in the value — used to seed claims from a
@@ -24,24 +37,23 @@ pub fn find_targets(payload: &Value) -> Vec<WorktreeTarget> {
     collect_objects(payload, &is_worktree_info, &mut found);
     found
         .into_iter()
-        .filter_map(|info| {
-            let checkout_path = info["checkout_path"].as_str()?.to_string();
-            Some(WorktreeTarget {
-                repo_name: info
-                    .get("repo_name")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_string(),
-                repo_root: info["repo_root"].as_str()?.to_string(),
-                branch: find_branch(payload, &checkout_path),
-                is_linked_worktree: info
-                    .get("is_linked_worktree")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false),
-                checkout_path,
-            })
-        })
+        .filter_map(|info| target_from(info, payload))
         .collect()
+}
+
+fn target_from(info: &serde_json::Map<String, Value>, payload: &Value) -> Option<WorktreeTarget> {
+    let text = |key: &str| info.get(key).and_then(Value::as_str).map(str::to_string);
+    let checkout_path = text("checkout_path")?;
+    Some(WorktreeTarget {
+        repo_name: text("repo_name").unwrap_or_default(),
+        repo_root: text("repo_root")?,
+        branch: find_branch(payload, &checkout_path),
+        is_linked_worktree: info
+            .get("is_linked_worktree")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        checkout_path,
+    })
 }
 
 fn is_worktree_info(obj: &serde_json::Map<String, Value>) -> bool {
@@ -213,6 +225,46 @@ mod tests {
         assert_eq!(target.repo_name, "my-app");
         assert_eq!(target.branch.as_deref(), Some("feat/x"));
         assert!(target.is_linked_worktree);
+    }
+
+    fn another_worktree() -> Value {
+        json!({
+            "workspace_id": "w1",
+            "worktree": {
+                "repo_name": "other",
+                "repo_root": "/home/dev/src/other",
+                "checkout_path": "/home/dev/src/worktrees/other/feat-z",
+                "is_linked_worktree": true
+            }
+        })
+    }
+
+    #[test]
+    fn another_worktree_added_to_an_event_is_not_mistaken_for_its_subject() {
+        for mut payload in [worktree_created(), worktree_removed()] {
+            let expected = find_target(&payload);
+            payload["context"] = another_worktree();
+            payload["data"]["parent_workspace"] = another_worktree();
+            assert_eq!(find_target(&payload), expected);
+        }
+    }
+
+    #[test]
+    fn unknown_fields_do_not_affect_the_target() {
+        let mut payload = worktree_created();
+        let expected = find_target(&payload);
+        payload["schema"] = json!(2);
+        payload["data"]["workspace"]["worktree"]["remote"] = json!({"name": "origin"});
+        payload["data"]["worktree"]["locked"] = json!(null);
+        assert_eq!(find_target(&payload), expected);
+    }
+
+    #[test]
+    fn a_worktree_moved_elsewhere_in_the_payload_is_still_found() {
+        let mut payload = worktree_created();
+        let expected = find_target(&payload);
+        payload["data"]["provenance"] = payload["data"]["workspace"]["worktree"].take();
+        assert_eq!(find_target(&payload), expected);
     }
 
     #[test]

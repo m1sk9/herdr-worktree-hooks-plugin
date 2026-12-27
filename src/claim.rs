@@ -95,6 +95,36 @@ impl ClaimStore {
         }
         Ok(count)
     }
+
+    /// Deletes the claims that no longer describe an existing checkout: the
+    /// recorded path is gone, or another checkout now lives there.
+    /// Why keep a claim on any other stat error: a checkout that is merely
+    /// unreadable right now still exists, and must not be applied to again.
+    pub fn prune(&self) -> io::Result<usize> {
+        let mut count = 0;
+        for entry in fs::read_dir(&self.dir)? {
+            let claim = entry?.path();
+            let Ok(content) = fs::read_to_string(&claim) else {
+                continue;
+            };
+            // A racing event may have created the file without writing it yet.
+            let Some(recorded) = content.strip_suffix('\n') else {
+                continue;
+            };
+            match self.claim_path(recorded) {
+                Ok(current) if current == claim => continue,
+                Ok(_) => {}
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(_) => continue,
+            }
+            match fs::remove_file(&claim) {
+                Ok(()) => count += 1,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e),
+            }
+        }
+        Ok(count)
+    }
 }
 
 /// Why not the path alone: a worktree removed and recreated at the same path
@@ -306,6 +336,60 @@ mod tests {
 
         assert_eq!(fx.store.release_removed(&removed).unwrap(), 0);
         assert_eq!(fs::read_dir(&fx.store.dir).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn pruning_drops_the_claims_of_vanished_checkouts_only() {
+        let fx = Fixture::new();
+        let kept = fx.checkout("feat-x");
+        let gone = fx.checkout("feat-y");
+        fx.store.try_acquire(&kept).unwrap();
+        fx.store.try_acquire(&gone).unwrap();
+        fs::remove_dir(&gone).unwrap();
+
+        assert_eq!(fx.store.prune().unwrap(), 1);
+        assert!(!fx.store.try_acquire(&kept).unwrap());
+    }
+
+    #[test]
+    fn pruning_drops_a_claim_under_a_name_the_checkout_no_longer_maps_to() {
+        let fx = Fixture::new();
+        let checkout = fx.checkout("feat-x");
+        fx.store.try_acquire(&checkout).unwrap();
+        let canonical = fs::canonicalize(&checkout).unwrap();
+        fs::write(
+            fx.store.dir.join("path-only-claim"),
+            format!("{}\n", canonical.display()),
+        )
+        .unwrap();
+
+        assert_eq!(fx.store.prune().unwrap(), 1);
+        assert!(!fx.store.try_acquire(&checkout).unwrap());
+    }
+
+    #[test]
+    fn pruning_leaves_a_claim_still_being_written_alone() {
+        let fx = Fixture::new();
+        fs::write(fx.store.dir.join("empty"), "").unwrap();
+        fs::write(fx.store.dir.join("half"), "/nonexistent/work").unwrap();
+
+        assert_eq!(fx.store.prune().unwrap(), 0);
+        assert_eq!(fs::read_dir(&fx.store.dir).unwrap().count(), 2);
+    }
+
+    #[test]
+    fn pruning_keeps_the_claim_of_an_unreadable_checkout() {
+        let fx = Fixture::new();
+        // A file as a parent directory fails with something other than NotFound.
+        let blocker = fx.root.path().join("blocker");
+        fs::write(&blocker, "").unwrap();
+        fs::write(
+            fx.store.dir.join("claim"),
+            format!("{}/feat-x\n", blocker.display()),
+        )
+        .unwrap();
+
+        assert_eq!(fx.store.prune().unwrap(), 0);
     }
 
     #[test]

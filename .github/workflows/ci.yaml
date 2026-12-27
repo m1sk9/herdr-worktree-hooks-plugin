@@ -13,10 +13,10 @@ jobs:
       - name: Checkout branch
         uses: actions/checkout@v7
 
+      # Why not a toolchain action: rust-toolchain.toml overrides whatever it
+      # installs, and the target would be added to the wrong toolchain.
       - name: Setup toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy, rustfmt
+        run: rustup toolchain install
 
       - name: Setup cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -56,13 +56,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Why not nightly: the crate carries no `coverage(off)` attributes, so
-      # there is nothing here that needs the `coverage_nightly` cfg. The
-      # untestable process glue is excluded through codecov.yml instead.
       - name: Setup toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: llvm-tools-preview
+        run: |
+          rustup toolchain install
+          rustup component add llvm-tools-preview
 
       - name: Setup cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -74,15 +71,8 @@ jobs:
         with:
           tool: cargo-llvm-cov
 
-      - name: Generate code coverage
-        run: cargo llvm-cov --all-features --workspace --codecov --output-path codecov.json
-
-      - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: codecov.json
-          fail_ci_if_error: true
+      - name: Report code coverage
+        run: cargo llvm-cov --all-features --workspace
 
   # Unit tests fake herdr's payloads; only a real server shows which events it
   # actually emits, with which paths, and in what order.
@@ -90,8 +80,7 @@ jobs:
     runs-on: ubuntu-24.04
     needs: check
     # Why pinned rather than the latest release: a herdr release alone must not
-    # turn unrelated pull requests red. Renovate bumps both lines together (see
-    # .github/renovate.json), so they must stay adjacent and in this order.
+    # turn unrelated pull requests red.
     # Why pin the digest: herdr publishes no checksum files, and this
     # third-party binary is executed on every pull request.
     env:
@@ -102,7 +91,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup toolchain
-        uses: dtolnay/rust-toolchain@stable
+        run: rustup toolchain install
 
       - name: Setup cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -147,9 +136,9 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Setup toolchain
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          target: ${{ matrix.job.target }}
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.job.target }}
 
       - name: Setup cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -163,4 +152,4 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
       - name: Build as release.yaml's `assets` job would
-        run: cargo build --release --verbose --target ${{ matrix.job.target }}
+        run: cargo build --release --locked --verbose --target ${{ matrix.job.target }}

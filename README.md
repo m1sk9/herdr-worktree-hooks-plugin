@@ -1,9 +1,15 @@
 # herdr-worktree-hooks-plugin
 
-[![CI](https://github.com/m1sk9/herdr-worktree-hooks-plugin/actions/workflows/ci.yaml/badge.svg)](https://github.com/m1sk9/herdr-worktree-hooks-plugin/actions/workflows/ci.yaml)
-[![Release herdr-worktree-hooks-plugin](https://github.com/m1sk9/herdr-worktree-hooks-plugin/actions/workflows/release.yaml/badge.svg)](https://github.com/m1sk9/herdr-worktree-hooks-plugin/actions/workflows/release.yaml)
 [![Apache License 2.0](https://img.shields.io/github/license/m1sk9/herdr-worktree-hooks-plugin?color=%239944ee)](https://github.com/m1sk9/herdr-worktree-hooks-plugin/blob/main/LICENSE)
-[![codecov](https://codecov.io/github/m1sk9/herdr-worktree-hooks-plugin/graph/badge.svg?token=QA075J11S8)](https://codecov.io/github/m1sk9/herdr-worktree-hooks-plugin)
+
+> [!WARNING]
+> **This plugin is no longer maintained, and this repository is archived.**
+> There will be no more fixes, releases or support. It keeps working as it is, and it can still be installed, but a future herdr release may break it.
+>
+> - **Last tested** on 2026-12-27 with herdr v0.8.0, v0.9.5 (the latest stable release at the time) and the preview build `preview-2026-12-05-47171967debc`.
+> - **Known limitations** are listed [below](#known-limitations).
+> - **To build it yourself**, see [Build from source](#build-from-source).
+> - **To change or fix it**, fork it: see [Continue in a fork](#continue-in-a-fork).
 
 A [herdr](https://herdr.dev) plugin that seeds a newly created git worktree from its main checkout: it copies gitignored files such as `.env` and then runs any setup commands you configure. When herdr removes the worktree, it runs any cleanup commands you configure.
 
@@ -25,18 +31,24 @@ herdr plugin install m1sk9/herdr-worktree-hooks-plugin
 herdr plugin install m1sk9/herdr-worktree-hooks-plugin
 ```
 
-`[[build]]` downloads a prebuilt binary for your platform from the matching
-GitHub Release — no Rust toolchain required. Supported: macOS (aarch64) and
-Linux (x86_64, aarch64; both musl-linked).
+`[[build]]` downloads a prebuilt binary from the matching GitHub Release and verifies its checksum; no Rust toolchain is needed. Prebuilt: macOS (aarch64) and Linux (x86_64, aarch64; both musl-linked).
 
-For local development, `herdr plugin link` does *not* run `[[build]]`, so build first:
+If there is no prebuilt binary for your platform, or it cannot be downloaded, `[[build]]` compiles the plugin instead, which needs `git` and [`cargo`](https://rustup.rs). A checksum mismatch always fails the install.
+
+Archived repositories are left out of herdr's [plugin marketplace](https://herdr.dev/docs/marketplace/), so the plugin is not listed there any more. `herdr plugin install` and `herdr plugin update` (herdr v0.9.4 or later) do not depend on that listing.
+
+### Build from source
+
+`herdr plugin link` does *not* run `[[build]]`, so build first. In a clone of this repository:
 
 ```
-cargo build --release
+cargo build --release --locked
 herdr plugin link .
 herdr plugin list
 herdr plugin action invoke m1sk9.worktree-hooks.seed
 ```
+
+With rustup, the Rust version pinned in [`rust-toolchain.toml`](rust-toolchain.toml) is installed automatically. Installing over a linked plugin is refused, so run `herdr plugin unlink m1sk9.worktree-hooks` before going back to `herdr plugin install`.
 
 The `seed` action is needed after linking because the `[[startup]]` hook only runs at session start — without it, worktrees that already exist stay unclaimed until herdr restarts.
 
@@ -120,11 +132,11 @@ id is resolved through `herdr workspace get`.
 
 Two guards keep repeat firings harmless:
 
-1. A `[[startup]]` hook claims every worktree that already exists when the session starts.
+1. A `[[startup]]` hook claims every worktree that already exists when the session starts, and deletes the claims of checkouts that are gone.
 2. Outside of `worktree.created`, the checkout must have been created within `fresh_window_secs` (default 300) — otherwise opening an *existing* worktree, which also emits `workspace.created`, would look like a new one.
 
 Each worktree is then claimed with an `O_EXCL` file under `$HERDR_PLUGIN_STATE_DIR/claims/` (on macOS, `~/.local/state/herdr/plugins/m1sk9.worktree-hooks/claims/`). The first event wins; the rest log a skip.
-The claim is keyed by the checkout's path (with symlinks resolved, since herdr does not always spell the same checkout the same way) and its filesystem identity (device, inode and, where available, creation time), so a worktree removed and recreated at the same path is treated as new. When herdr removes a worktree, its claims are deleted as well. The prebuilt Linux (musl) binaries cannot read the creation time, so a checkout removed outside herdr (for example with `git worktree remove`) and recreated with the old inode is still skipped; use **Apply worktree hooks** below in that case.
+The claim is keyed by the checkout's path (with symlinks resolved, since herdr does not always spell the same checkout the same way) and its filesystem identity (device, inode and, where available, creation time), so a worktree removed and recreated at the same path is treated as new. When herdr removes a worktree, its claims are deleted as well.
 
 Only `worktree.created` reports the branch, so `$BRANCH` is read back with `git rev-parse` when the winning event did not carry it.
 
@@ -150,6 +162,26 @@ Every invocation logs the event name and the paths it resolved before deciding a
 herdr plugin log list --plugin m1sk9.worktree-hooks
 ```
 
+## Known limitations
+
+- **Linux: a recreated worktree can be skipped.** The prebuilt (musl) binaries cannot read a checkout's creation time. If you remove a worktree outside herdr (for example with `git worktree remove`) and recreate it at the same path in the same herdr session, the filesystem may reuse the inode, and the new checkout looks already applied. Run **Apply worktree hooks** in that case. Worktrees removed through herdr are not affected.
+- **Updating from 0.2.2 or earlier during a session can apply hooks twice.** Claims of those versions are not recognised, so reopening a worktree younger than `fresh_window_secs` runs `run` again. Run the `seed` action right after such an update, or restart herdr. Files are never overwritten either way.
+- **It depends on herdr's plugin interface**: the events `worktree.created`, `workspace.created` and `worktree.removed`, the `repo_root`, `checkout_path` and `is_linked_worktree` fields in their payloads, the JSON printed by `herdr workspace list` and `herdr workspace get`, and the `HERDR_*` variables. If herdr renames one of these, hooks stop running; `herdr plugin log list --plugin m1sk9.worktree-hooks` shows what the plugin received.
+
+## Continue in a fork
+
+The license allows it, and a fork installs without any change:
+
+```
+herdr plugin install <owner>/<fork>
+```
+
+The install script takes the repository from the checkout's `origin`, so it never installs this repository's binary for a fork. Until the fork has a release of its own with binaries, it builds from source.
+
+- **Check your changes** with `cargo test` and the end-to-end tests above. To test another herdr version in CI, change `HERDR_VERSION` and `HERDR_SHA256` in [`ci.yaml`](.github/workflows/ci.yaml).
+- **Enable GitHub Actions** in the fork; it is off by default.
+- **To publish binaries**, [`release.yaml`](.github/workflows/release.yaml) runs release-please with a GitHub App (the `CLIENT_ID` and `PRIVATE_KEY` secrets). Create your own app, or replace that token with `github.token` and allow Actions to create pull requests in the repository settings.
+- **Keep the plugin `id`** in `herdr-plugin.toml` if existing users should keep their config and state. With another `id`, both plugins can be installed at once and would both act on every worktree.
 
 ## LICENSE
 
