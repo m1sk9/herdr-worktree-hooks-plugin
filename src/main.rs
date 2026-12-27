@@ -193,6 +193,13 @@ fn seed() -> Result<(), String> {
         "seeded {seeded} existing worktree(s) as already applied ({} open)",
         targets.len()
     );
+
+    // Why not `?`: leftover files are harmless, and a failed cleanup must not
+    // mark the seeding above as failed.
+    match store.prune() {
+        Ok(pruned) => log!("pruned {pruned} stale claim(s)"),
+        Err(e) => log!("could not prune stale claims: {e}"),
+    }
     Ok(())
 }
 

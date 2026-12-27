@@ -591,3 +591,29 @@ fn removing_a_worktree_releases_its_claim() {
         herdr.diagnostics()
     );
 }
+
+#[test]
+#[ignore = "needs a herdr binary; run with --ignored"]
+fn a_restart_prunes_the_claim_of_a_worktree_removed_outside_herdr() {
+    let mut herdr = Herdr::start();
+    let repo = init_repo(&herdr, &[]);
+    herdr.link_plugin();
+
+    let worktree = herdr.path("wt");
+    let workspace_id = herdr.create_worktree(&repo, "feature", &worktree);
+    herdr.wait_for_creation_events(&worktree);
+    let recorded = fs::canonicalize(&worktree).unwrap();
+    assert_eq!(herdr.claims_recording(&recorded), 1);
+
+    herdr.run(&["workspace", "close", &workspace_id]);
+    git(
+        &repo,
+        &["worktree", "remove", "--force", worktree.to_str().unwrap()],
+    );
+    herdr.stop_server();
+    herdr.start_server();
+
+    herdr.wait_until("the startup hook prunes the claim", || {
+        herdr.claims_recording(&recorded) == 0
+    });
+}
