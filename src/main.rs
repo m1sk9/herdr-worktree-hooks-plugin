@@ -86,9 +86,15 @@ fn on_event() -> Result<(), String> {
     }
 
     apply_to(&config, &target, &event_name).inspect_err(|_| {
-        let _ = store.release(&target.checkout_path);
-        log!("released the claim so the next event retries");
+        log!("{}", release_for_retry(&store, &target.checkout_path));
     })
+}
+
+fn release_for_retry(store: &ClaimStore, checkout_path: &str) -> String {
+    match store.release(checkout_path) {
+        Ok(()) => "released the claim so the next event retries".to_string(),
+        Err(e) => format!("could not release the claim, so later events will skip: {e}"),
+    }
 }
 
 /// Why not through `on_event`: the checkout is already gone, so neither the
@@ -313,6 +319,30 @@ mod tests {
     fn a_checkout_outside_the_window_is_not_fresh() {
         let dir = tempfile::tempdir().unwrap();
         assert!(!is_fresh(&dir.path().to_string_lossy(), 0));
+    }
+
+    #[test]
+    fn a_released_claim_is_reported_as_retryable() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ClaimStore::new(&dir.path().join("state")).unwrap();
+        let checkout = dir.path().to_string_lossy();
+        store.try_acquire(&checkout).unwrap();
+        assert_eq!(
+            release_for_retry(&store, &checkout),
+            "released the claim so the next event retries"
+        );
+        assert!(store.try_acquire(&checkout).unwrap());
+    }
+
+    #[test]
+    fn a_claim_that_could_not_be_released_is_not_reported_as_released() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ClaimStore::new(dir.path()).unwrap();
+        let message = release_for_retry(&store, "/nonexistent/worktree");
+        assert!(
+            message.starts_with("could not release the claim"),
+            "{message}"
+        );
     }
 
     #[test]
