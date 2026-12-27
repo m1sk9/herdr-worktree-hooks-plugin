@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.4.0](https://github.com/m1sk9/herdr-worktree-hooks-plugin/compare/v0.3.1...v0.4.0) (2026-12-27)
+
+
+### Features
+
+* build from source when no prebuilt binary is available ([1102c01](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/1102c01b41cd4e8a905254e1760ef9b73a363349))
+
+
+### Bug Fixes
+
+* log a failed claim release instead of reporting success ([1102c01](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/1102c01b41cd4e8a905254e1760ef9b73a363349))
+* prune stale claims when a session starts ([1102c01](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/1102c01b41cd4e8a905254e1760ef9b73a363349))
+* read the worktree from its known place in the payload first ([1102c01](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/1102c01b41cd4e8a905254e1760ef9b73a363349))
+
+
+### Miscellaneous
+
+* announce the end of maintenance in the README ([1102c01](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/1102c01b41cd4e8a905254e1760ef9b73a363349))
+* **deps:** update the locked dependencies ([1102c01](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/1102c01b41cd4e8a905254e1760ef9b73a363349))
+* pin the Rust toolchain ([1102c01](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/1102c01b41cd4e8a905254e1760ef9b73a363349))
+* remove CODEOWNERS ([#47](https://github.com/m1sk9/herdr-worktree-hooks-plugin/issues/47)) ([bf04353](https://github.com/m1sk9/herdr-worktree-hooks-plugin/commit/bf04353cee3530b7f16f9e5442f267d40479e0ee))
+
 ## [0.3.1](https://github.com/m1sk9/herdr-worktree-hooks-plugin/compare/v0.3.0...v0.3.1) (2026-12-16)
 
 
